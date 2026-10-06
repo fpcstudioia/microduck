@@ -1,0 +1,6 @@
+# Installed and downloaded by start.bat / npm (see lab/scripts/setup-assets.mjs)
+lab/node_modules/
+lab/dist/
+lab/public/robot/
+lab/public/policies/
+lab/public/pyodide/

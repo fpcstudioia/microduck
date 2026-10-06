@@ -1,0 +1,32 @@
+{
+  "name": "duck-lab",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A beginner playground to program a virtual Microduck robot in Python, in the browser.",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup-assets.mjs",
+    "predev": "node scripts/setup-assets.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/setup-assets.mjs",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.13",
+    "@mujoco/mujoco": "^3.14.0",
+    "codemirror": "^6.0.2",
+    "onnxruntime-web": "^1.30.0",
+    "pyodide": "^314.0.7",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.2"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}

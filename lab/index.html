@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Duck Lab</title>
+    <meta name="description" content="Program a virtual Microduck robot in Python." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='14' cy='15' r='11' fill='%23ff7a1a'/%3E%3Cpath d='M23 15l8 2-8 3z' fill='%23f4b023'/%3E%3Ccircle cx='17' cy='12' r='2.2' fill='%232b2a28'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <header class="topbar">
+      <button class="icon-btn" id="toggle-lessons" title="Show or hide the lessons" aria-label="Show or hide the lessons">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="15" r="11" fill="#ff7a1a"/><path d="M23 15l8 2-8 3z" fill="#f4b023"/><circle cx="17" cy="12" r="2.2" fill="#2b2a28"/></svg>
+        <span class="brand-name">Duck Lab</span>
+        <span class="brand-sub">program a virtual Microduck</span>
+      </div>
+      <div class="top-actions">
+        <span id="stars" class="stars" title="Missions completed">★ 0</span>
+        <span id="status" class="status" data-state="loading">Loading…</span>
+        <button class="ghost" id="btn-sound" title="Sound on or off">Sound on</button>
+        <button class="ghost" id="btn-open" title="Open a .py file">Open…</button>
+        <button class="ghost" id="btn-save" title="Download your program as a .py file">Save</button>
+        <input type="file" id="file-input" accept=".py,.txt" hidden />
+      </div>
+    </header>
+
+    <main class="layout" id="layout">
+      <aside class="lessons" id="lessons" aria-label="Lessons and commands">
+        <div class="side-tabs" role="tablist">
+          <button role="tab" id="tab-lessons" aria-controls="pane-lessons" aria-selected="true">Lessons</button>
+          <button role="tab" id="tab-commands" aria-controls="pane-commands" aria-selected="false">Commands</button>
+        </div>
+        <div class="side-pane" id="pane-lessons" role="tabpanel">
+          <nav class="lesson-nav" id="lesson-nav"></nav>
+          <article class="lesson" id="lesson"></article>
+        </div>
+        <div class="side-pane" id="pane-commands" role="tabpanel" hidden>
+          <div class="ref-search">
+            <input id="ref-filter" type="search" placeholder="Search: walk, turn, ball…" aria-label="Search a command" spellcheck="false" />
+          </div>
+          <article class="reference" id="reference"><p class="ref-note">The list appears when Python is ready.</p></article>
+        </div>
+      </aside>
+
+      <section class="stage" aria-label="The duck">
+        <div id="view" class="view" tabindex="0" aria-label="3D view. Click, then drive with the arrow keys."></div>
+        <div class="hud" id="hud"></div>
+        <div class="cam-buttons">
+          <button class="chip" id="btn-follow" aria-pressed="true" title="The camera follows the duck">Follow</button>
+          <button class="chip" id="btn-recenter" title="Put the camera back behind the duck">Recenter</button>
+        </div>
+        <div class="quickbar" id="quickbar">
+          <div class="drive-hint" id="drive-hint"><span>Click the duck's world, then drive with the arrow keys</span></div>
+          <div class="group">
+            <button data-code="duck.forward(0.3)" title="duck.forward(0.3)">Forward</button>
+            <button data-code="duck.backward(0.2)" title="duck.backward(0.2)">Back</button>
+            <button data-code="duck.turn_left(45)" title="duck.turn_left(45)">Left</button>
+            <button data-code="duck.turn_right(45)" title="duck.turn_right(45)">Right</button>
+          </div>
+          <div class="group">
+            <button data-code="duck.kick()" title="duck.kick()">Kick</button>
+            <button data-code="duck.roll()" title="duck.roll()">Roll</button>
+            <button data-code="duck.peck()" title="duck.peck()">Peck</button>
+            <button data-code="duck.sit()" id="btn-sit" title="duck.sit()">Sit</button>
+            <button data-code="duck.quack()" title="duck.quack()">Quack</button>
+          </div>
+          <div class="group">
+            <button data-code="world.ball()" title="world.ball()">Ball</button>
+            <button data-code="duck.reset()" title="duck.reset()">Reset</button>
+          </div>
+        </div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="code" aria-label="Your program">
+        <div class="code-toolbar">
+          <button class="run" id="btn-run" disabled title="Run the program (Ctrl+Enter)">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>
+            Run
+          </button>
+          <button class="stop" id="btn-stop" disabled title="Stop the program (Esc)">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>
+            Stop
+          </button>
+          <label class="examples">
+            <span>Examples</span>
+            <select id="examples"><option value="">Choose…</option></select>
+          </label>
+        </div>
+        <div id="editor" class="editor"></div>
+        <div class="console">
+          <div class="console-head">
+            <span>Console</span>
+            <button class="link" id="btn-clear">Clear</button>
+          </div>
+          <div id="console-log" class="console-log" aria-live="polite"></div>
+          <div class="console-input">
+            <span class="prompt" aria-hidden="true">&gt;&gt;&gt;</span>
+            <input id="console-input" type="text" spellcheck="false" autocomplete="off"
+              placeholder="Type one command and press Enter, e.g. duck.quack()" aria-label="Python console" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="loading" id="loading">
+      <div class="loading-card">
+        <svg class="logo big" viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="15" r="11" fill="#ff7a1a"/><path d="M23 15l8 2-8 3z" fill="#f4b023"/><circle cx="17" cy="12" r="2.2" fill="#2b2a28"/></svg>
+        <h1>Waking up the duck…</h1>
+        <ol id="loading-steps"></ol>
+        <p class="loading-error" id="loading-error" hidden></p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
