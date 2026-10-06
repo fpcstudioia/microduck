@@ -8,12 +8,18 @@ if errorlevel 1 goto nonode
 node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a>22||(a===22&&b>=12)||(a===20&&b>=19)?0:1)"
 if errorlevel 1 goto oldnode
 
-if not exist node_modules\ (
+rem Install when package-lock.json differs from the last complete install: the
+rem first start, an install that was interrupted, or a "git pull" that changed
+rem the packages. npm ci installs exactly what the lock file says and never
+rem rewrites it, so later pulls stay clean.
+fc /b package-lock.json node_modules\.duck-lab-lock >nul 2>nul
+if errorlevel 1 (
   echo.
-  echo  Installing Duck Lab. This happens only the first time and takes a minute or two.
+  echo  Installing Duck Lab. The first time takes a minute or two.
   echo.
-  call npm install --no-fund --no-audit
+  call npm ci --no-fund --no-audit
   if errorlevel 1 goto failed
+  copy /y package-lock.json node_modules\.duck-lab-lock >nul
 )
 
 echo.

@@ -11,9 +11,13 @@ node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(
     exit 1
 }
 
-if [ ! -d node_modules ]; then
-    echo "Installing Duck Lab. This happens only the first time and takes a minute or two."
-    npm install --no-fund --no-audit || exit 1
+# Install when package-lock.json differs from the last complete install: the
+# first start, an interrupted install, or a "git pull" that changed the
+# packages. npm ci never rewrites the lock file, so later pulls stay clean.
+if ! cmp -s package-lock.json node_modules/.duck-lab-lock; then
+    echo "Installing Duck Lab. The first time takes a minute or two."
+    npm ci --no-fund --no-audit || exit 1
+    cp package-lock.json node_modules/.duck-lab-lock
 fi
 
 echo "Starting Duck Lab. Your browser will open by itself. Press Ctrl+C here to stop it."
