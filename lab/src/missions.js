@@ -8,12 +8,14 @@
 //   r.calls     every command the program gave, in order:
 //               { name: "duck.forward", args: { meters: 0.3 }, start: 1.2, end: 3.9 }
 //               (default values filled in; start and end in simulated seconds, roughly;
-//               commands used inside duck commands are not listed)
+//               commands used inside duck commands are not listed). print() calls are
+//               listed too: { name: "print", args: { text: "..." } }
 //   r.code      how the program is written: kinds { for, while, if, def, list }, defs [{ name, params }],
 //               calls { "duck.forward": 2, "nod": 1 } (the calls written in the code)
 //   r.start     duck.state() when the program started, r.end when it finished
 //   r.track     where the duck went meanwhile: minX, maxX, minY, maxY, turned (degrees, left > 0),
-//               and ball: { minX, maxX, minY, maxY } where the ball went (null if never in play)
+//               and ball: { x0, y0, minX, maxX, minY, maxY }: where the last ball placed started
+//               and went (null if no ball was in play)
 //   r.printed   everything the program printed
 export function makeReport({ raw, source, start, end, track, printed }) {
   const calls = raw.calls.map(([name, args, start, end]) => ({ name, args, start, end }));

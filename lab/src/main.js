@@ -299,9 +299,11 @@ function wireDuckEvents() {
 
 // ── Running code ─────────────────────────────────────────────────────────
 let lastReport = null;
+let settling = false; // after a program: waiting for a rolling ball before checking the missions
 
 async function runProgram() {
-  if (!duck || runner.busy) return;
+  if (!duck || runner.busy || settling) return;
+  const lesson = LESSONS[lessonIndex]; // the missions are those of the lesson shown when Run was pressed
   editor.mark(null);
   consoleUi.print("Running your program…", "info");
   const source = editor.code;
@@ -312,14 +314,26 @@ async function runProgram() {
   if (res.busy) return;
   const output = printed.join("\n");
   printed = null;
-  duck.track = null;
   pendingLine = null;
   editor.mark(null);
   if (res.ok) {
     consoleUi.print("Done.", "ok");
+    // A kicked ball may still be rolling: let it arrive before the missions look.
+    settling = true;
+    updateRunState("running");
+    try {
+      await duck.ballSettled();
+    } finally {
+      settling = false;
+      updateRunState("ready");
+    }
+    duck.track = null;
     lastReport = makeReport({ raw: JSON.parse(res.report), source, start, end: duck.state(), track, printed: output });
-    checkMissions(lastReport);
-  } else if (res.stopped) {
+    checkMissions(lastReport, lesson);
+    return;
+  }
+  duck.track = null;
+  if (res.stopped) {
     consoleUi.print("Stopped.", "info");
   } else {
     consoleUi.print(res.message, "err");
@@ -335,7 +349,7 @@ async function runLine(code) {
     consoleUi.print("Wait a moment, the duck is still waking up.", "info");
     return;
   }
-  if (runner.busy) {
+  if (runner.busy || settling) {
     consoleUi.print("A program is running. Wait for it, or press Stop.", "info");
     return;
   }
@@ -360,8 +374,9 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ── Lessons ──────────────────────────────────────────────────────────────
-let lessonIndex = Math.min(LESSONS.length, Number(store.get("lesson", 0)) || 0);
-const missionsDone = new Set(readJson(store.get("missions"), []));
+let lessonIndex = Math.max(0, Math.min(LESSONS.length, Math.trunc(Number(store.get("lesson", 0))) || 0));
+const savedMissions = readJson(store.get("missions"), []);
+const missionsDone = new Set(Array.isArray(savedMissions) ? savedMissions : []);
 const missionId = (lesson, i) => `${lesson.id}:${i + 1}`;
 const focus = {}; // lesson id -> index of the mission the learner is working on
 const hintsShown = {}; // mission id -> how many hints are visible
@@ -389,8 +404,7 @@ function updateStars() {
 }
 
 // After each Run that ends without an error: check every mission of the lesson.
-function checkMissions(report) {
-  const lesson = LESSONS[lessonIndex];
+function checkMissions(report, lesson) {
   if (!lesson) return;
   const fresh = [];
   lesson.missions.forEach((m, i) => {

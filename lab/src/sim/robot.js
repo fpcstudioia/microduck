@@ -46,6 +46,9 @@ export class VirtualDuck {
     this.pen = { down: false, color: "#ff7a1a", points: [], version: 0 };
     this.paint = null;
     this.bubble = null;
+    // Simulated seconds since the lab started. Never goes back, not even on a
+    // reset: a Python program may be sleeping until a given time.
+    this.t = 0;
     this.reset();
   }
 
@@ -63,7 +66,6 @@ export class VirtualDuck {
     const { mujoco, model, data } = this.p;
     mujoco.mj_resetDataKeyframe(model, data, 0);
     mujoco.mj_forward(model, data);
-    this.t = 0;
     this.mode = { name: "walk" };
     this.intents = {
       move: { value: [0, 0, 0], at: -Infinity },
@@ -260,11 +262,15 @@ export class VirtualDuck {
       const t = this.track, h = this.heading();
       t.minX = Math.min(t.minX, x); t.maxX = Math.max(t.maxX, x);
       t.minY = Math.min(t.minY, y); t.maxY = Math.max(t.maxY, y);
-      t.turned += Math.atan2(Math.sin(h - t.lastHeading), Math.cos(h - t.lastHeading)) * 180 / Math.PI;
+      // Only count turns made on the feet: in a roll or a fall the trunk
+      // tips over and its heading jumps by up to 180 degrees.
+      if (this.gravity()[2] < -0.7) {
+        t.turned += Math.atan2(Math.sin(h - t.lastHeading), Math.cos(h - t.lastHeading)) * 180 / Math.PI;
+      }
       t.lastHeading = h;
       if (this.world.ballInPlay) {
         const bx = this.qpos[this.p.ballQposAdr], by = this.qpos[this.p.ballQposAdr + 1];
-        const b = t.ball ??= { minX: bx, maxX: bx, minY: by, maxY: by };
+        const b = t.ball ??= { x0: bx, y0: by, minX: bx, maxX: bx, minY: by, maxY: by };
         b.minX = Math.min(b.minX, bx); b.maxX = Math.max(b.maxX, bx);
         b.minY = Math.min(b.minY, by); b.maxY = Math.max(b.maxY, by);
       }
@@ -296,6 +302,16 @@ export class VirtualDuck {
     const due = this.waiters.filter((w) => this.t >= w.until - 1e-9);
     this.waiters = this.waiters.filter((w) => this.t < w.until - 1e-9);
     for (const w of due) w.resolve();
+  }
+
+  // Resolves once the ball has stopped rolling, or after `limit` simulated
+  // seconds. A program can end while a kicked ball is still on its way.
+  async ballSettled(limit = 4) {
+    const end = this.t + limit;
+    const v = this.p.data.qvel, d = this.p.ballDofAdr;
+    while (this.world.ballInPlay && this.t < end && Math.hypot(v[d], v[d + 1]) > 0.05) {
+      await this.sleep(0.1);
+    }
   }
 
   cancelWaiters() {

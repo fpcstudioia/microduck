@@ -47,7 +47,7 @@ Distances are in **metres** (0.3 = 30 cm), angles in **degrees**, time in **seco
 | `duck.heading()` | direction in degrees |
 | `duck.distance_to(1, 0)` | metres to that point |
 | `duck.is_fallen()`, `duck.is_sitting()` | `True` or `False` |
-| `duck.time()` | seconds since the start |
+| `duck.time()` | seconds since the lab started: read it twice to measure a duration |
 | `duck.state()` | everything, as a dictionary |
 
 ## The playground

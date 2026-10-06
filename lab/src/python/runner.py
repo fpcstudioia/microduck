@@ -35,6 +35,7 @@ def _fresh_namespace():
         "math": math,
         "random": random,
         "help": duck_module.help,
+        "print": duck_module._print,
     }
 
 
@@ -68,9 +69,9 @@ def run_program(source):
         code = compile(source, PROGRAM, "exec")
     except SyntaxError as err:
         return _syntax_error(err, source)
-    duck_module._start_history()
-    sys.settrace(_tracer)
     try:
+        duck_module._start_history()
+        sys.settrace(_tracer)
         exec(code, _namespace)
         sys.settrace(None)
         return {"ok": True, "report": _report(source)}

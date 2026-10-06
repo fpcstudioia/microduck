@@ -108,10 +108,11 @@ duck.stand()
         check(r) {
           const away = Math.max(r.track.maxX - r.start.x, r.start.x - r.track.minX, r.track.maxY - r.start.y, r.start.y - r.track.minY);
           if (away < 0.15) return "First the duck must walk away from its start.";
-          if (r.has("duck.backward")) return "Walking backward is cheating a little: this time, turn around!";
-          if (!r.count("duck.turn_left") && !r.count("duck.turn_right")) return "The duck never turned around.";
+          if (r.has("duck.backward") || r.count("duck.forward", (a) => a.meters < 0)) return "Walking backward is cheating a little: this time, turn around!";
+          if (Math.abs(r.track.turned) < 135) return "The duck never turned all the way around.";
           const d = r.distance(r.end, r.start);
-          return d < 0.12 || `The duck stopped ${Math.round(d * 100)} cm away from its start. Did it turn all the way around, and walk back the same distance?`;
+          // The simulated duck turns within a few degrees, so a long walk lands further off.
+          return d < Math.max(0.12, 0.2 * away) || `The duck stopped ${Math.round(d * 100)} cm away from its start. Did it turn all the way around, and walk back the same distance?`;
         },
       },
       {
@@ -270,10 +271,12 @@ dance()
           const f = r.def("square");
           if (!f) return "There is no function called <code>square</code> yet.";
           if (!f.params.length) return "Give your function a parameter between its brackets, for the size.";
-          const sides = r.all("duck.forward").map((a) => a.meters);
+          const sides = r.all("duck.forward").map((a) => Number(a.meters));
           if (sides.length < 12) return `The duck walked ${plural(sides.length, "side")}. Three squares have 12.`;
-          const sizes = new Set(sides.map((m) => m.toFixed(3)));
-          return sizes.size >= 3 || `The squares are not all different: the sides measure ${[...sizes].map(Number).join(", ")} m.`;
+          const perSize = {};
+          for (const m of sides) perSize[m.toFixed(3)] = (perSize[m.toFixed(3)] ?? 0) + 1;
+          const squares = Object.keys(perSize).filter((k) => perSize[k] >= 4);
+          return squares.length >= 3 || `The squares are not all different: the duck drew squares with sides of ${squares.map(Number).join(", ")} m.`;
         },
       },
     ],
@@ -288,7 +291,8 @@ dance()
       <p><code>while</code> repeats <em>as long as</em> something is true.
       <code>if</code> does something only when it is true.</p>
       <p>Look at the floor: the red line is the x axis, the green one the y axis.</p>`,
-    code: `x, y = duck.position()
+    code: `duck.reset()
+x, y = duck.position()
 print("I start at", x, y, "facing", duck.heading(), "degrees")
 
 while duck.position()[0] < 1.0:
@@ -321,11 +325,11 @@ if duck.position()[0] >= 1.0:
           "The roll's duration is the time after, minus the time before.",
         ],
         check(r) {
-          const roll = r.calls.find((c) => c.name === "duck.roll");
-          if (!roll) return "Make the duck roll.";
+          const rolls = r.calls.filter((c) => c.name === "duck.roll");
+          if (!rolls.length) return "Make the duck roll.";
           if (r.written("duck.time") < 2) return "Read <code>duck.time()</code> twice: before the roll and after it.";
-          const took = roll.end - roll.start;
-          return r.numbers().some((n) => Math.abs(n - took) < 0.5) || "Print the difference between the two times.";
+          const measured = rolls.some((roll) => r.numbers().some((n) => Math.abs(Math.abs(n) - (roll.end - roll.start)) < 0.5));
+          return measured || "Print the difference between the two times.";
         },
       },
     ],
@@ -374,6 +378,8 @@ print("Stars left:", world.stars_left())
           if (r.written("world.star") !== 1) return "Use only one <code>world.star</code> line, inside the loop.";
           const stars = r.all("world.star");
           if (stars.length < 4) return `Only ${plural(stars.length, "star")} put down.`;
+          const spots = new Set(stars.map((s) => `${Math.round(s.x * 20)},${Math.round(s.y * 20)}`));
+          if (spots.size < stars.length) return "Some stars are on top of each other. Use the loop variable to move each star a bit further.";
           const [a, b] = stars;
           const inRow = stars.every((s) => Math.abs((b.x - a.x) * (s.y - a.y) - (b.y - a.y) * (s.x - a.x)) < 0.01);
           if (!inRow) return "The stars are not in a straight line.";
@@ -406,11 +412,13 @@ print("The ball is at", world.ball_position())
           "Use <code>print(world.ball_position())</code> to see where the ball ends up.",
         ],
         check(r) {
-          if (!r.all("world.ball").some((a) => near(a.x, 0.5, 0.01) && near(a.y ?? 0, 0, 0.01))) {
-            return "Put the ball at (0.5, 0) first.";
+          const placed = r.all("world.ball").at(-1);
+          if (!placed || !near(placed.x, 0.5, 0.01) || !near(placed.y ?? 0, 0, 0.01)) {
+            return "Put the ball at (0.5, 0) with <code>world.ball(0.5, 0)</code>.";
           }
-          if (!r.end.ball) return "The ball is gone. Keep it in the playground!";
-          return r.end.ball.x > 1.2 || `The ball stopped at x = ${r.end.ball.x.toFixed(2)}. Push it further!`;
+          const far = r.track.ball?.maxX;
+          if (far === undefined) return "The ball disappeared: <code>duck.reset()</code> and <code>world.clear()</code> take it away, so put the ball after them.";
+          return far > 1.2 || `The ball got to x = ${far.toFixed(2)}. Push it further!`;
         },
       },
       {
@@ -423,9 +431,10 @@ print("The ball is at", world.ball_position())
         check(r) {
           if (!r.has("world.ball")) return "Put a ball in front of the duck with <code>world.ball()</code>.";
           if (!r.kicks("left") && !r.kicks("right")) return "Kick the ball!";
-          const top = r.track.ball?.maxY;
-          if (top === undefined) return "The ball was not in play when the duck kicked.";
-          return top > 1.35 || `The ball went up to y = ${top.toFixed(2)}. Aim at the wall: it is at y = 1.5.`;
+          const ball = r.track.ball;
+          if (!ball) return "The ball was not in play when the duck kicked.";
+          if (ball.maxY - ball.y0 < 0.5) return `The ball only moved ${Math.round(Math.max(0, ball.maxY - ball.y0) * 100)} cm towards the wall. Kick it from further away, facing the wall.`;
+          return ball.maxY > 1.35 || `The ball went up to y = ${ball.maxY.toFixed(2)}. Aim at the wall: it is at y = 1.5.`;
         },
       },
     ],
@@ -479,7 +488,9 @@ print(robot.do("banana"))
           if (!asked.includes("kick_right")) {
             return asked.length ? `You asked for ${asked.map((s) => `"${s}"`).join(", ")}. Which name is the right kick?` : "Use <code>robot.do(...)</code>.";
           }
-          return r.printed.includes("accepted") || "Print the robot's answer.";
+          const kick = r.calls.findIndex((c) => c.name === "robot.do" && c.args.skill === "kick_right");
+          const printedAnswer = r.calls.slice(kick + 1).some((c) => c.name === "print" && String(c.args.text).includes("accepted"));
+          return printedAnswer || "Print the robot's answer: put the whole <code>robot.do(...)</code> inside <code>print(...)</code>.";
         },
       },
       {
@@ -489,7 +500,7 @@ print(robot.do("banana"))
           "Keep the walking loop from the lesson and add a <code>vyaw</code>.",
         ],
         check(r) {
-          const curving = r.count("robot.move", (a) => a.vx > 0.2 && Math.abs(a.vyaw) > 0.2);
+          const curving = r.count("robot.move", (a) => a.vx >= 0.15 && Math.abs(a.vyaw) >= 0.2);
           if (curving < 20) return `${plural(curving, "curving message")} sent (forward and turning together). For 3 seconds you need about 30.`;
           return Math.abs(r.track.turned) > 45 || "The duck went almost straight. Turn a bit more!";
         },

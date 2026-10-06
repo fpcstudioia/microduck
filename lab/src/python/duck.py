@@ -36,7 +36,11 @@ _clock = 0.0  # simulated time in the duck's latest answer
 
 def _send(method, params=None):
     global _clock
-    reply = json.loads(_js_call(method, json.dumps(params or {})))
+    try:
+        payload = json.dumps(params or {}, allow_nan=False)
+    except ValueError:
+        raise DuckError("Use normal numbers: nan and infinity do not work here.") from None
+    reply = json.loads(_js_call(method, payload))
     if "error" in reply:
         raise DuckError(reply["error"])
     result = reply.get("result")
@@ -150,6 +154,15 @@ def _start_history():
     global _depth
     _history.clear()
     _depth = 0
+    _send("robot.state")  # so the first command's start time is today's, not the last program's
+
+
+def _print(*args, sep=" ", end="\n", file=None, flush=False):
+    """print(), remembered for the missions (what was printed, and when)."""
+    if _depth == 0 and file is None and len(_history) < HISTORY_MAX:
+        text = (" " if sep is None else sep).join(str(a) for a in args)
+        _history.append(["print", {"text": text[:300]}, _clock, _clock])
+    print(*args, sep=sep, end=end, file=file, flush=flush)
 
 
 # ── robot: the real Microduck's messages ─────────────────────────────────
@@ -732,7 +745,7 @@ class Duck:
         _send("lab.pen", {"color": str(color)})
 
     def reset(self):
-        """Put the duck back at the start, standing, facing +x.
+        """Put the duck back at the start, standing, facing +x. The ball is taken away too.
 
         Example: duck.reset()
         """
@@ -786,7 +799,7 @@ class Duck:
         return robot.state()["sitting"]
 
     def time(self):
-        """Seconds since the duck was (re)started, in simulated time.
+        """Seconds since the lab started, in simulated time. Good for measuring durations.
 
         Example: start = duck.time()
         """
