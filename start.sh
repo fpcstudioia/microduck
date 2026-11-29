@@ -1,13 +1,22 @@
 #!/bin/sh
-# Duck Lab launcher for macOS and Linux: ./start.sh
+# Duck Lab launcher for Linux and macOS: ./start.sh (or: bash start.sh)
 cd "$(dirname "$0")/lab" || exit 1
 
-if ! command -v node >/dev/null 2>&1; then
-    echo "Duck Lab needs Node.js 20.19 or newer (the LTS version): https://nodejs.org"
+node_help() {
+    echo "  On Ubuntu:  sudo snap install node --classic"
+    echo "              (Ubuntu's own \"apt install nodejs\" is too old: if you used it, run"
+    echo "              sudo apt remove nodejs  first, then the snap command)"
+    echo "  On a Mac:   the LTS version from https://nodejs.org"
+}
+
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+    echo "Duck Lab needs Node.js 20.19 or newer, with npm. To install it:"
+    node_help
     exit 1
 fi
 node -e "const [a,b]=process.versions.node.split('.').map(Number); process.exit(a>22||(a===22&&b>=12)||(a===20&&b>=19)?0:1)" || {
-    echo "Your Node.js is too old for Duck Lab. Install the LTS version from https://nodejs.org"
+    echo "Your Node.js ($(node --version)) is too old for Duck Lab. To get a newer one:"
+    node_help
     exit 1
 }
 

@@ -11,9 +11,21 @@ The duck in the lab is not an animation. It is the robot's real model, in the Mu
 1. Install [Node.js](https://nodejs.org) (the "LTS" version). You only do this once.
 2. Double-click **`start.bat`**.
 
-**macOS or Linux**: install Node.js, then run `./start.sh` in a terminal.
+**Ubuntu** (and other Linux), in a terminal:
 
-The first start downloads the duck and installs the lab (roughly 120 MB to download, 300 MB on disk, a minute or two). After that, starting takes a few seconds and needs no internet. Your browser opens on the lab. Keep the black window open while you play; closing it stops the lab.
+```bash
+sudo snap install node --classic     # Ubuntu's "apt install nodejs" is too old for the lab
+sudo apt install git
+git clone https://github.com/fpcstudioia/microduck.git
+cd microduck
+./start.sh
+```
+
+Next time, only `cd microduck` and `./start.sh`. To get the latest version first: `git pull`. Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the terminal to stop the lab.
+
+**macOS**: install Node.js (the "LTS" version) from [nodejs.org](https://nodejs.org), then run `./start.sh` in a terminal.
+
+The first start downloads the duck and installs the lab (roughly 120 MB to download, 300 MB on disk, a minute or two). After that, starting takes a few seconds and needs no internet. Your browser opens on the lab. Keep the black window (or the terminal) open while you play; closing it stops the lab.
 
 ## What you can do
 
