@@ -28,14 +28,58 @@ function call(method, paramsJson) {
   if (Atomics.load(ctl, 0) === 2) {
     pyodide.checkInterrupt();
   }
+  flush(); // the page shows the right line and the latest output before the duck acts
   Atomics.store(ctl, 0, 0);
   postMessage({ type: "call", method, params: paramsJson });
   return waitForReply();
 }
 
-// Called from Python: tells the page which line is running (no reply).
+// Messages to the page are rationed. A tight loop such as `while True: pass`
+// runs millions of lines a second: one message per line (or per printed line)
+// would flood the page until it froze. So the running line and the printed
+// text are sent at most every POST_EVERY ms, plus right before each duck call
+// and at the end of the program.
+const POST_EVERY = 50; // ms
+const MAX_LINES = 500; // printed lines kept per batch (the console keeps 600 in all)
+let currentLine = 0, shownLine = 0, lastLinePost = 0;
+let outKind = "out", outLines = [], skipped = 0, lastOutPost = 0;
+
+// Called from Python on every line of the learner's program.
 function line(n) {
-  postMessage({ type: "line", line: n });
+  currentLine = n;
+  if (performance.now() - lastLinePost > POST_EVERY) flushLine();
+}
+
+function flushLine() {
+  lastLinePost = performance.now();
+  if (currentLine === shownLine) return;
+  shownLine = currentLine;
+  postMessage({ type: "line", line: currentLine });
+}
+
+function output(kind, text) {
+  if (kind !== outKind) flushOut();
+  outKind = kind;
+  outLines.push(text);
+  if (outLines.length > MAX_LINES) {
+    outLines.shift();
+    skipped++;
+  }
+  if (performance.now() - lastOutPost > POST_EVERY) flushOut();
+}
+
+function flushOut() {
+  lastOutPost = performance.now();
+  if (!outLines.length) return;
+  const note = skipped ? [`(${skipped} more lines were printed: only the last ${MAX_LINES} are shown)`] : [];
+  postMessage({ type: outKind, text: [...note, ...outLines].join("\n") });
+  outLines = [];
+  skipped = 0;
+}
+
+function flush() {
+  flushOut();
+  flushLine();
 }
 
 self.onmessage = async (event) => {
@@ -47,8 +91,8 @@ self.onmessage = async (event) => {
       const { loadPyodide } = await import(/* @vite-ignore */ msg.pyodideUrl);
       pyodide = await loadPyodide({ indexURL: msg.indexURL });
       pyodide.setInterruptBuffer(new Uint8Array(msg.interrupt));
-      pyodide.setStdout({ batched: (text) => postMessage({ type: "out", text }) });
-      pyodide.setStderr({ batched: (text) => postMessage({ type: "err", text }) });
+      pyodide.setStdout({ batched: (text) => output("out", text) });
+      pyodide.setStderr({ batched: (text) => output("err", text) });
       pyodide.registerJsModule("duck_bridge", { call, line });
       pyodide.FS.writeFile("/home/pyodide/duck.py", duckPy);
       pyodide.FS.writeFile("/home/pyodide/runner.py", runnerPy);
@@ -63,6 +107,7 @@ self.onmessage = async (event) => {
   if (msg.type === "run") {
     const runner = pyodide.globals.get("runner");
     let result;
+    currentLine = shownLine = 0;
     try {
       const fn = msg.kind === "line" ? runner.run_line : runner.run_program;
       result = fn(msg.code).toJs({ dict_converter: Object.fromEntries });
@@ -71,6 +116,7 @@ self.onmessage = async (event) => {
     } finally {
       runner.destroy?.();
     }
+    flushOut();
     postMessage({ type: "done", id: msg.id, ...result });
   }
 };

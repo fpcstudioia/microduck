@@ -431,8 +431,16 @@ function checkMissions(report, lesson) {
     store.set("missions", JSON.stringify([...missionsDone]));
     for (const i of fresh) consoleUi.print(`★ Mission complete: ${plainText(lesson.missions[i].goal)}`, "ok");
     sound.success();
-    toast(lessonComplete(lesson) ? "Lesson complete! Every mission done." : "Mission complete!");
-    duck.handle("lab.say", { text: "Mission complete!", seconds: 2.5 });
+    if (allMissionIds.every((id) => missionsDone.has(id))) {
+      // The very last mission: a victory roll, and a pointer to free play.
+      toast(`All ${allMissionIds.length} missions done! You are a Duck Lab master.`);
+      consoleUi.print("You finished every mission. Now invent your own: open the + page for examples to remix.", "ok");
+      duck.handle("lab.say", { text: "I am a Duck Lab master!", seconds: 4 });
+      duck.handle("robot.do", { skill: "roulade" });
+    } else {
+      toast(lessonComplete(lesson) ? "Lesson complete! Every mission done." : "Mission complete!");
+      duck.handle("lab.say", { text: "Mission complete!", seconds: 2.5 });
+    }
     if (fresh.includes(current)) {
       const next = lesson.missions.findIndex((_, i) => !missionsDone.has(missionId(lesson, i)));
       if (next >= 0) focus[lesson.id] = next;

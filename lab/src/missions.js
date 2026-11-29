@@ -14,8 +14,8 @@
 //               calls { "duck.forward": 2, "nod": 1 } (the calls written in the code)
 //   r.start     duck.state() when the program started, r.end when it finished
 //   r.track     where the duck went meanwhile: minX, maxX, minY, maxY, turned (degrees, left > 0),
-//               and ball: { x0, y0, minX, maxX, minY, maxY }: where the last ball placed started
-//               and went (null if no ball was in play)
+//               and balls: [{ x0, y0, minX, maxX, minY, maxY }], one per world.ball() call
+//               of the program: where each ball started and went (ball: the last one, or null)
 //   r.printed   everything the program printed
 export function makeReport({ raw, source, start, end, track, printed }) {
   const calls = raw.calls.map(([name, args, start, end]) => ({ name, args, start, end }));

@@ -98,7 +98,7 @@ export class VirtualDuck {
   // turned). The lab's missions read it when a program ends.
   startTrack() {
     const x = this.qpos[0], y = this.qpos[1];
-    this.track = { minX: x, maxX: x, minY: y, maxY: y, turned: 0, lastHeading: this.heading(), ball: null };
+    this.track = { minX: x, maxX: x, minY: y, maxY: y, turned: 0, lastHeading: this.heading(), ball: null, balls: [] };
     return this.track;
   }
 
@@ -226,6 +226,10 @@ export class VirtualDuck {
   }
 
   watchFalls() {
+    // A roll goes upside down on purpose, and lands during the settling time
+    // after the skill: judge falls only once both are over.
+    const m = this.mode;
+    if (m.name === "skill" || (m.settleUntil && this.t < m.settleUntil)) return;
     if (this.isFallen()) {
       if (this.fallenSince === null) {
         this.fallenSince = this.t;
@@ -268,9 +272,11 @@ export class VirtualDuck {
         t.turned += Math.atan2(Math.sin(h - t.lastHeading), Math.cos(h - t.lastHeading)) * 180 / Math.PI;
       }
       t.lastHeading = h;
-      if (this.world.ballInPlay) {
+      // Only balls placed by this program are followed: one left at a wall by
+      // an earlier program must not count as a goal.
+      if (this.world.ballInPlay && t.ball) {
         const bx = this.qpos[this.p.ballQposAdr], by = this.qpos[this.p.ballQposAdr + 1];
-        const b = t.ball ??= { x0: bx, y0: by, minX: bx, maxX: bx, minY: by, maxY: by };
+        const b = t.ball;
         b.minX = Math.min(b.minX, bx); b.maxX = Math.max(b.maxX, bx);
         b.minY = Math.min(b.minY, by); b.maxY = Math.max(b.maxY, by);
       }
@@ -364,11 +370,11 @@ export class VirtualDuck {
         this.emit("quack");
         return { accepted: true };
       case "lab.paint":
-        this.paint = params.color ? String(params.color) : null;
+        this.paint = params.color ? cssColor(params.color) : null;
         this.emit("paint", { color: this.paint });
         return { accepted: true };
       case "lab.pen":
-        if (params.color) this.pen.color = String(params.color);
+        if (params.color) this.pen.color = cssColor(params.color);
         if (params.down !== undefined) {
           this.pen.down = Boolean(params.down);
           if (!this.pen.down && this.pen.points.length) this.pen.points[this.pen.points.length - 1].up = true;
@@ -473,7 +479,11 @@ export class VirtualDuck {
     for (let k = 0; k < 6; k++) v[d + k] = 0;
     mujoco.mj_forward(model, data);
     this.world.ballInPlay = true;
-    if (this.track) this.track.ball = null; // a new ball: forget where the old one went
+    if (this.track) {
+      // Each ball placed during a program gets its own record of where it went.
+      this.track.ball = { x0: x, y0: y, minX: x, maxX: x, minY: y, maxY: y };
+      this.track.balls.push(this.track.ball);
+    }
     this.emit("world");
     return { accepted: true, x, y };
   }
@@ -531,6 +541,20 @@ export class VirtualDuck {
   mouth() {
     return this.live(this.intents.mouth) ? this.intents.mouth.value : 0;
   }
+}
+
+// A colour name or code the browser knows ("red", "deepskyblue", "#ff00aa",
+// "rgb(0, 128, 255)"), returned as "#rrggbb". Anything else is refused with a
+// message for the learner: an unknown colour would otherwise draw in black.
+let colorCanvas = null;
+function cssColor(value) {
+  const c = String(value).trim();
+  const known = c && CSS.supports("color", c) && !/^(transparent|currentcolor|inherit|initial|unset|revert)/i.test(c);
+  if (!known) throw new Error(`"${c}" is not a colour the duck knows. Try "red", "deepskyblue" or a code like "#ff00aa".`);
+  const ctx = (colorCanvas ??= document.createElement("canvas").getContext("2d"));
+  ctx.fillStyle = "#000";
+  ctx.fillStyle = c;
+  return ctx.fillStyle;
 }
 
 function round(v, digits = 3) {

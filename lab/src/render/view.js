@@ -354,12 +354,18 @@ function buildTrail(world) {
   mesh.frustumCulled = false;
   world.add(mesh);
   let version = -1;
+  let builtAt = 0, buildMs = 0;
   const W = 0.008; // half width, m
   const color = new THREE.Color();
   return {
     update(pen) {
       if (pen.version === version) return;
+      // A very long drawing takes a while to rebuild: then rebuild less often,
+      // so that drawing never takes more than a fifth of the time.
+      const now = performance.now();
+      if (pen.points.length && now - builtAt < 5 * buildMs) return;
       version = pen.version;
+      builtAt = now;
       const pts = pen.points;
       const pos = [], col = [];
       for (let i = 1; i < pts.length; i++) {
@@ -378,6 +384,7 @@ function buildTrail(world) {
       geom.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       geom.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
       geom.computeBoundingSphere();
+      buildMs = performance.now() - now;
     },
   };
 }

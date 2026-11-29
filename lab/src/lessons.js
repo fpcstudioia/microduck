@@ -144,7 +144,9 @@ duck.stand()
       them for you.</p>
       <p>The lines that belong to the loop start with <b>4 spaces</b>. That is how
       Python knows where the loop ends.</p>
-      <p><code>duck.pen_down()</code> makes the duck draw a line on the floor where it walks.</p>`,
+      <p><code>duck.pen_down()</code> makes the duck draw a line on the floor where it walks.</p>
+      <p>The duck turns by taking little steps, so its corners are never perfect and a
+      shape may not close exactly. That is the robot, not your code: the missions check your program.</p>`,
     code: `duck.pen_down("orange")
 for side in range(4):
     duck.forward(0.4)
@@ -395,7 +397,8 @@ print("Stars left:", world.stars_left())
       <p><code>world.ball()</code> puts the ball just in front of the duck's left
       foot, ready to kick. <code>world.ball(x, y)</code> puts it anywhere.</p>
       <p>The kick is <em>blind</em>: like on the real robot, the duck does not see
-      the ball. Aim by walking and turning first. Walking into the ball pushes it too.</p>`,
+      the ball. To aim, turn the duck first, then put the ball, then kick.</p>
+      <p>Run the code: the ball flies into the right wall, at x = 1.5. That is a goal!</p>`,
     code: `world.clear()
 duck.reset()
 world.ball()          # right in front of the left foot
@@ -404,23 +407,6 @@ duck.wait(1)
 print("The ball is at", world.ball_position())
 `,
     missions: [
-      {
-        goal: "Put the ball at (0.5, 0) and get it past the line <b>x = 1.2</b>.",
-        hints: [
-          "<code>world.ball(0.5, 0)</code> puts the ball there. Start with <code>duck.reset()</code> so the duck is behind it.",
-          "Walking into the ball pushes it. How far must the duck walk?",
-          "Use <code>print(world.ball_position())</code> to see where the ball ends up.",
-        ],
-        check(r) {
-          const placed = r.all("world.ball").at(-1);
-          if (!placed || !near(placed.x, 0.5, 0.01) || !near(placed.y ?? 0, 0, 0.01)) {
-            return "Put the ball at (0.5, 0) with <code>world.ball(0.5, 0)</code>.";
-          }
-          const far = r.track.ball?.maxX;
-          if (far === undefined) return "The ball disappeared: <code>duck.reset()</code> and <code>world.clear()</code> take it away, so put the ball after them.";
-          return far > 1.2 || `The ball got to x = ${far.toFixed(2)}. Push it further!`;
-        },
-      },
       {
         goal: "Score in the <b>top wall</b>: kick the ball so that it hits the wall at y = 1.5.",
         hints: [
@@ -431,10 +417,29 @@ print("The ball is at", world.ball_position())
         check(r) {
           if (!r.has("world.ball")) return "Put a ball in front of the duck with <code>world.ball()</code>.";
           if (!r.kicks("left") && !r.kicks("right")) return "Kick the ball!";
-          const ball = r.track.ball;
-          if (!ball) return "The ball was not in play when the duck kicked.";
-          if (ball.maxY - ball.y0 < 0.5) return `The ball only moved ${Math.round(Math.max(0, ball.maxY - ball.y0) * 100)} cm towards the wall. Kick it from further away, facing the wall.`;
-          return ball.maxY > 1.35 || `The ball went up to y = ${ball.maxY.toFixed(2)}. Aim at the wall: it is at y = 1.5.`;
+          const balls = r.track.balls;
+          if (!balls.length) return "The ball was not in play when the duck kicked.";
+          if (balls.some((b) => b.maxY > 1.35 && b.maxY - b.y0 > 0.5)) return true;
+          const best = Math.max(...balls.map((b) => b.maxY));
+          return `The ball went up to y = ${best.toFixed(2)}. Aim at the wall: it is at y = 1.5.`;
+        },
+      },
+      {
+        goal: "Score in <b>both side walls</b>: the right one (x = 1.5) and the left one (x = -1.5), in one program.",
+        hints: [
+          "The lesson's code already scores in the right wall. Keep it, and add the second goal after it.",
+          "For the left wall the duck must face the other way: turn it all the way around.",
+          "Every kick needs a ball in front of the foot: call <code>world.ball()</code> again after turning.",
+        ],
+        check(r) {
+          const balls = r.track.balls;
+          if (!balls.length || !(r.kicks("left") + r.kicks("right"))) return "Put a ball with <code>world.ball()</code> and kick it.";
+          const right = balls.some((b) => b.maxX > 1.35 && b.maxX - b.x0 > 0.5);
+          const left = balls.some((b) => b.minX < -1.35 && b.x0 - b.minX > 0.5);
+          if (right && left) return true;
+          if (right) return "Right wall: goal! Now turn around and score in the left wall too.";
+          if (left) return "Left wall: goal! Now score in the right wall too.";
+          return "No goal yet. Face a side wall, put the ball, kick.";
         },
       },
     ],
@@ -446,6 +451,8 @@ print("The ball is at", world.ball_position())
       <p><code>duck.forward()</code> is a helper written in Python. Underneath,
       it sends the <b>same messages as a real Microduck</b> understands:
       <code>robot.move</code>, <code>robot.do</code>, <code>robot.look</code>...</p>
+      <p><code>robot.move(vx=0.35)</code> asks to walk forward at 0.35 metres per second.
+      <code>vyaw</code> is the turning speed: positive turns left, negative turns right.</p>
       <p>A <code>robot.move</code> only lasts 0.5 seconds. To keep walking you
       repeat it about 10 times per second. If your program stops, the duck stops:
       a safety rule from the real robot.</p>
